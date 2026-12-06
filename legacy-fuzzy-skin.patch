@@ -1,0 +1,584 @@
+From 1ee4cd8898841fee39edfb4273f76c456afc7ece Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Sun, 6 Dec 2026 22:33:57 +0300
+Subject: [PATCH] Add opt-in legacy Arachne fuzzy sampling and checked
+ perimeter widths
+
+---
+ localization/i18n/OrcaSlicer.pot              | 33 +++++++
+ localization/i18n/list.txt                    |  1 +
+ localization/i18n/ru/OrcaSlicer_ru.po         | 44 +++++++++
+ src/libslic3r/Feature/FuzzySkin/FuzzySkin.cpp | 93 +++++++++++++++----
+ src/libslic3r/Feature/FuzzySkin/FuzzySkin.hpp |  4 +-
+ src/libslic3r/PerimeterGenerator.cpp          | 35 ++++++-
+ src/libslic3r/Preset.cpp                      |  2 +-
+ src/libslic3r/PrintConfig.cpp                 | 43 +++++++++
+ src/libslic3r/PrintConfig.hpp                 |  7 ++
+ src/libslic3r/PrintObject.cpp                 |  4 +
+ src/slic3r/GUI/ConfigManipulation.cpp         |  4 +
+ src/slic3r/GUI/Tab.cpp                        |  4 +
+ tests/libslic3r/test_arachne_walls.cpp        | 18 ++++
+ 13 files changed, 271 insertions(+), 21 deletions(-)
+
+diff --git a/localization/i18n/OrcaSlicer.pot b/localization/i18n/OrcaSlicer.pot
+index 099e1f519..76f60df13 100644
+--- a/localization/i18n/OrcaSlicer.pot
++++ b/localization/i18n/OrcaSlicer.pot
+@@ -32485,3 +32485,36 @@ msgstr ""
+ #: resources/data/hints.ini: [hint:Avoid warping]
+ msgid "Avoid warping\nDid you know that when printing materials that are prone to warping such as ABS, appropriately increasing the heatbed temperature can reduce the probability of warping?"
+ msgstr ""
++
++msgid "Fuzzy skin and Arachne algorithm"
++msgstr ""
++
++msgid "Check fuzzy perimeter widths"
++msgstr ""
++
++msgid "Minimum fuzzy line width"
++msgstr ""
++
++msgid "Maximum fuzzy line width"
++msgstr ""
++
++msgid "Modern uses the current width calculation. Legacy uses the 2.4.1 width calculation with protection for open and unsupported paths."
++msgstr ""
++
++msgid "If texture takes a junction outside the width limits, restore the smooth Arachne perimeter. Stop slicing if the resulting path still exceeds the limits."
++msgstr ""
++
++msgid "Minimum extrusion width in millimeters or as a percentage of nozzle diameter."
++msgstr ""
++
++msgid "Maximum extrusion width in millimeters or as a percentage of nozzle diameter. Zero disables the upper limit."
++msgstr ""
++
++msgid "Modern"
++msgstr ""
++
++msgid "Legacy"
++msgstr ""
++
++msgid "Fuzzy perimeter at Z %1% mm has line width %2% mm outside the requested range (minimum %3% mm, maximum %4% mm, zero means unlimited). Reduce texture amplitude or revise the width limits."
++msgstr ""
+diff --git a/localization/i18n/list.txt b/localization/i18n/list.txt
+index a6ad37024..31f26178a 100644
+--- a/localization/i18n/list.txt
++++ b/localization/i18n/list.txt
+@@ -230,6 +230,7 @@ src/libslic3r/Print.cpp
+ src/libslic3r/BeltPurge.cpp
+ src/libslic3r/AppConfig.cpp
+ src/libslic3r/PrintBase.cpp
++src/libslic3r/PerimeterGenerator.cpp
+ src/libslic3r/PrintConfig.cpp
+ src/libslic3r/Zipper.cpp
+ src/libslic3r/PrintObject.cpp
+diff --git a/localization/i18n/ru/OrcaSlicer_ru.po b/localization/i18n/ru/OrcaSlicer_ru.po
+index a9f26e944..84877cf7f 100644
+--- a/localization/i18n/ru/OrcaSlicer_ru.po
++++ b/localization/i18n/ru/OrcaSlicer_ru.po
+@@ -38387,3 +38387,47 @@ msgid ""
+ msgstr ""
+ "Предотвращение коробления материала\n"
+ "Знаете ли вы, что при печати материалами, склонными к короблению, таких как ABS, повышение температуры подогреваемого стола может снизить эту вероятность?"
++
++# AI Translated
++msgid "Fuzzy skin and Arachne algorithm"
++msgstr "Алгоритм взаимодействия нечёткой оболочки и Arachne"
++
++# AI Translated
++msgid "Check fuzzy perimeter widths"
++msgstr "Проверять ширину текстурированных периметров"
++
++# AI Translated
++msgid "Minimum fuzzy line width"
++msgstr "Минимальная ширина линии нечёткой оболочки"
++
++# AI Translated
++msgid "Maximum fuzzy line width"
++msgstr "Максимальная ширина линии нечёткой оболочки"
++
++# AI Translated
++msgid "Modern uses the current width calculation. Legacy uses the 2.4.1 width calculation with protection for open and unsupported paths."
++msgstr "Современный режим использует текущий расчёт ширины. Режим совместимости использует расчёт версии 2.4.1 с защитой открытых траекторий и участков без опоры."
++
++# AI Translated
++msgid "If texture takes a junction outside the width limits, restore the smooth Arachne perimeter. Stop slicing if the resulting path still exceeds the limits."
++msgstr "Если ширина в точке текстурированного периметра выходит за заданные пределы, восстановить исходный гладкий периметр Arachne. Остановить нарезку, если ширина итоговой траектории всё ещё выходит за пределы."
++
++# AI Translated
++msgid "Minimum extrusion width in millimeters or as a percentage of nozzle diameter."
++msgstr "Минимальная ширина экструзии в миллиметрах или процентах от диаметра сопла."
++
++# AI Translated
++msgid "Maximum extrusion width in millimeters or as a percentage of nozzle diameter. Zero disables the upper limit."
++msgstr "Максимальная ширина экструзии в миллиметрах или процентах от диаметра сопла. Ноль отключает верхний предел."
++
++# AI Translated
++msgid "Modern"
++msgstr "Современный"
++
++# AI Translated
++msgid "Legacy"
++msgstr "Совместимость"
++
++# AI Translated
++msgid "Fuzzy perimeter at Z %1% mm has line width %2% mm outside the requested range (minimum %3% mm, maximum %4% mm, zero means unlimited). Reduce texture amplitude or revise the width limits."
++msgstr "На высоте Z %1% мм ширина линии текстурированного периметра %2% мм выходит за заданные пределы (минимум %3% мм, максимум %4% мм, ноль отключает верхний предел). Уменьшите амплитуду текстуры или измените пределы ширины."
+diff --git a/src/libslic3r/Feature/FuzzySkin/FuzzySkin.cpp b/src/libslic3r/Feature/FuzzySkin/FuzzySkin.cpp
+index 301eabebc..6988f8492 100644
+--- a/src/libslic3r/Feature/FuzzySkin/FuzzySkin.cpp
++++ b/src/libslic3r/Feature/FuzzySkin/FuzzySkin.cpp
+@@ -233,7 +233,7 @@ static void fuzzy_polyline_ripple(Points& poly, const FuzzySkinConfig& cfg)
+ // Apply a sine-wave ripple displacement to an Arachne extrusion line.
+ // Mirrors fuzzy_polyline_ripple but operates on ExtrusionJunction vectors so
+ // that per-point line width (j.w) is preserved correctly.
+-static void fuzzy_extrusion_line_ripple(Arachne::ExtrusionJunctions& ext_lines, const FuzzySkinConfig& cfg)
++static void fuzzy_extrusion_line_ripple(Arachne::ExtrusionJunctions& ext_lines, const FuzzySkinConfig& cfg, bool legacy, bool closed, double min_spacing)
+ {
+     const double amplitude    = unscale_(cfg.thickness);
+     const double N            = static_cast<double>(cfg.ripples_per_layer);
+@@ -285,12 +285,29 @@ static void fuzzy_extrusion_line_ripple(Arachne::ExtrusionJunctions& ext_lines,
+             const double t    = (s - accum_mm) / seg_len_mm;
+             const double disp = std::sin(arc_phase(s)) * amplitude;
+             const Point  pt   = j0.p + (seg * t).cast<coord_t>();
+-            out.emplace_back(pt + (seg_perp * scale_(disp)).cast<coord_t>(), j1.w, j1.perimeter_index);
++            if (legacy && cfg.mode != FuzzySkinMode::Displacement) {
++                const double spacing = std::max(j1.w + scale_(disp) + 0.01, min_spacing);
++                const double offset = cfg.mode == FuzzySkinMode::Combined ? (spacing - j1.w) / 2. : 0.;
++                out.emplace_back(pt + (seg_perp * offset).cast<coord_t>(), spacing, j1.perimeter_index);
++            } else {
++                out.emplace_back(pt + (seg_perp * scale_(disp)).cast<coord_t>(), j1.w, j1.perimeter_index);
++            }
+         }
+ 
+         accum_mm = seg_end_mm;
+     }
+ 
++    if (legacy && !out.empty()) {
++        if (closed) {
++            out.emplace_back(out.front());
++        } else {
++            if (out.front().p != ext_lines.front().p)
++                out.insert(out.begin(), ext_lines.front());
++            if (out.back().p != ext_lines.back().p)
++                out.push_back(ext_lines.back());
++        }
++    }
++
+     while (out.size() < 3) {
+         size_t point_idx = ext_lines.size() - 2;
+         out.emplace_back(ext_lines[point_idx].p, ext_lines[point_idx].w, ext_lines[point_idx].perimeter_index);
+@@ -355,13 +372,20 @@ void fuzzy_polyline(Points& poly, bool closed, coordf_t slice_z, const FuzzySkin
+ }
+ 
+ // Thanks Cura developers for this function.
+-void fuzzy_extrusion_line(Arachne::ExtrusionJunctions& ext_lines, coordf_t slice_z, coordf_t layer_height, const FuzzySkinConfig& cfg, bool closed)
++void fuzzy_extrusion_line(Arachne::ExtrusionJunctions& ext_lines, coordf_t slice_z, coordf_t layer_height, const FuzzySkinConfig& cfg, bool closed, bool legacy)
+ {
+ 
++    if (legacy && ext_lines.size() < 2)
++        return;
++
++    // ExtrusionJunction::w is a scaled coord_t, so this floor must be scaled too.
++    // Flow::rounded_rectangle_extrusion_spacing() requires width > height * (1 - 0.25 * PI); keep 5% above it.
++    const double min_extrusion_width = scaled<double>(layer_height * (1. - 0.25 * M_PI) * 1.05);
++
+     if (cfg.noise_type == NoiseType::Ripple) {
+         if (ext_lines.size() < 3)
+             return;
+-        fuzzy_extrusion_line_ripple(ext_lines, cfg);
++        fuzzy_extrusion_line_ripple(ext_lines, cfg, legacy, closed, min_extrusion_width);
+         return;
+     }
+ 
+@@ -369,9 +393,9 @@ void fuzzy_extrusion_line(Arachne::ExtrusionJunctions& ext_lines, coordf_t slice
+ 
+     const double min_dist_between_points = cfg.point_distance * 3. / 4.; // hardcoded: the point distance may vary between 3/4 and 5/4 the supplied value
+     const double range_random_point_dist = cfg.point_distance / 2.;
+-    // ExtrusionJunction::w is a scaled coord_t, so this floor must be scaled too.
+-    // Flow::rounded_rectangle_extrusion_spacing() requires width > height * (1 - 0.25 * PI); keep 5% above it.
+-    const double min_extrusion_width = scaled<double>(layer_height * (1. - 0.25 * M_PI) * 1.05);
++    // 2.4.1 added 0.01 in scaled junction units. Keep the modern numerical
++    // floor when that historical expression would yield a degenerate bead.
++    const double width_bias = legacy ? 0.01 : min_extrusion_width;
+     double dist_left_over = random_value() * (min_dist_between_points / 2.); // the distance to be traversed on the line before making the first new point
+ 
+     auto* p0 = &ext_lines.front();
+@@ -398,10 +422,10 @@ void fuzzy_extrusion_line(Arachne::ExtrusionJunctions& ext_lines, coordf_t slice
+                     out.emplace_back(pa + (perp(p0p1).cast<double>().normalized() * r).cast<coord_t>(), p1.w, p1.perimeter_index);
+                     break;
+                 case FuzzySkinMode::Extrusion :
+-                    out.emplace_back(pa, std::max(p1.w + r + min_extrusion_width,  min_extrusion_width), p1.perimeter_index); 
++                    out.emplace_back(pa, std::max(p1.w + r + width_bias,  min_extrusion_width), p1.perimeter_index);
+                     break;
+                 case FuzzySkinMode::Combined :
+-                    double rad = std::max(p1.w + r + min_extrusion_width,  min_extrusion_width);
++                    double rad = std::max(p1.w + r + width_bias,  min_extrusion_width);
+                     out.emplace_back(pa + (perp(p0p1).cast<double>().normalized() * ((rad  - p1.w) / 2)).cast<coord_t>(), rad, p1.perimeter_index); //0.05 - minimum width of extruded line
+                     break;
+             }
+@@ -410,6 +434,19 @@ void fuzzy_extrusion_line(Arachne::ExtrusionJunctions& ext_lines, coordf_t slice
+         p0 = &p1;
+     }
+ 
++    if (legacy && !closed) {
++        // Keep both boundaries of a thin wall or a partially painted span.
++        if (out.empty())
++            return;
++        if (out.front().p != ext_lines.front().p)
++            out.insert(out.begin(), ext_lines.front());
++        if (out.back().p != ext_lines.back().p)
++            out.push_back(ext_lines.back());
++        if (out.size() >= 2)
++            ext_lines = std::move(out);
++        return;
++    }
++
+     while (out.size() < 3) {
+         size_t point_idx = ext_lines.size() - 2;
+         out.emplace_back(ext_lines[point_idx].p, ext_lines[point_idx].w, ext_lines[point_idx].perimeter_index);
+@@ -719,17 +756,31 @@ Polygon apply_fuzzy_skin(const Polygon& polygon, const PerimeterGenerator& perim
+     return fuzzified;
+ }
+ 
+-void apply_fuzzy_skin(Arachne::ExtrusionLine* extrusion, const PerimeterGenerator& perimeter_generator, const bool is_contour, const bool closed)
++bool apply_fuzzy_skin(Arachne::ExtrusionLine* extrusion, const PerimeterGenerator& perimeter_generator, const bool is_contour, const bool closed, const bool legacy)
+ {
+     const auto  slice_z = perimeter_generator.slice_z;
+     const auto  layer_height = perimeter_generator.layer_height;
+     const auto& regions = perimeter_generator.regions_by_fuzzify;
+-    const auto& supported = perimeter_generator.fuzzy_supported_area;
++    if (legacy && extrusion->junctions.size() < 2)
++        return false;
++    const auto& support_mask = perimeter_generator.fuzzy_supported_area;
++    // Restore the old direct path only when the complete centerline is supported.
++    // Partial coverage still needs the modern bridge and painted-region split.
++    bool fully_supported = false;
++    if (legacy && support_mask && !support_mask->empty() && regions.size() == 1) {
++        const auto parts = Algorithm::split_line(*extrusion, *support_mask, false);
++        fully_supported = !parts.empty() && std::all_of(parts.begin(), parts.end(),
++            [](const Algorithm::SplitLineJunction& j) { return j.clipped; });
++    }
++    const std::optional<ExPolygons> unrestricted;
++    const auto& supported = fully_supported ? unrestricted : support_mask;
++    bool textured = false;
+     if (regions.size() == 1 && !supported) { // optimization
+         const auto& config  = regions.begin()->first;
+         const bool  fuzzify = should_fuzzify(config, perimeter_generator.layer_id, extrusion->inset_idx, is_contour);
+         if (fuzzify)
+-            fuzzy_extrusion_line(extrusion->junctions, slice_z, perimeter_generator.layer_height, config, closed);
++            fuzzy_extrusion_line(extrusion->junctions, slice_z, perimeter_generator.layer_height, config, closed, legacy);
++        return fuzzify;
+     } else {
+         // Merge regions that produce identical fuzzy effects (differ only in type).
+         // When the style (e.g. External) and a painted region (All) both fuzzify this loop
+@@ -740,8 +791,8 @@ void apply_fuzzy_skin(Arachne::ExtrusionLine* extrusion, const PerimeterGenerato
+ 
+             // Fast path: single merged region — apply directly without splitting
+             if (merged_regions.size() == 1 && merged_regions.front().expolygons.empty() && !supported) {
+-                fuzzy_extrusion_line(extrusion->junctions, slice_z, perimeter_generator.layer_height, *merged_regions.front().config, closed);
+-                return;
++                fuzzy_extrusion_line(extrusion->junctions, slice_z, perimeter_generator.layer_height, *merged_regions.front().config, closed, legacy);
++                return true;
+             }
+ 
+             // Open path means this is a thin wall that collapsed into a single thick line, in this case the path will go exactly
+@@ -802,7 +853,8 @@ void apply_fuzzy_skin(Arachne::ExtrusionLine* extrusion, const PerimeterGenerato
+                 // Fuzzy splitted extrusion
+                 if (std::all_of(splitted.begin(), splitted.end(), [](const Algorithm::SplitLineJunction& j) { return j.clipped; })) {
+                     // The entire polygon is fuzzified
+-                    fuzzy_extrusion_line(extrusion->junctions, slice_z, perimeter_generator.layer_height, *r.config, closed);
++                    fuzzy_extrusion_line(extrusion->junctions, slice_z, perimeter_generator.layer_height, *r.config, closed, legacy);
++                    textured = true;
+                     continue;
+                 } else {
+                     const auto                              current_ext = extrusion->junctions;
+@@ -810,12 +862,18 @@ void apply_fuzzy_skin(Arachne::ExtrusionLine* extrusion, const PerimeterGenerato
+                     segment.reserve(current_ext.size());
+                     extrusion->junctions.clear();
+ 
+-                    const auto fuzzy_current_segment = [&segment, &extrusion, &r, slice_z, layer_height]() {
++                    const auto fuzzy_current_segment = [&segment, &extrusion, &r, slice_z, layer_height, legacy, &textured]() {
+                         // Orca: non fuzzy points to isolate fuzzy region
+                         const auto front = segment.front();
+                         const auto back  = segment.back();
+ 
+-                        fuzzy_extrusion_line(segment, slice_z, layer_height, *r.config, false);
++                        if (legacy && segment.size() < 2) {
++                            extrusion->junctions.push_back(front);
++                            segment.clear();
++                            return;
++                        }
++                        fuzzy_extrusion_line(segment, slice_z, layer_height, *r.config, false, legacy);
++                        textured = true;
+                         // Orca: only add non fuzzy point if it's not in the extrusion closing point.
+                         if (!extrusion->junctions.empty() && extrusion->junctions.front().p != front.p) {
+                             extrusion->junctions.push_back(front);
+@@ -861,6 +919,7 @@ void apply_fuzzy_skin(Arachne::ExtrusionLine* extrusion, const PerimeterGenerato
+             }
+         }
+     }
++    return textured;
+ }
+ 
+ } // namespace Slic3r::Feature::FuzzySkin
+diff --git a/src/libslic3r/Feature/FuzzySkin/FuzzySkin.hpp b/src/libslic3r/Feature/FuzzySkin/FuzzySkin.hpp
+index 4c28dbf14..bdcf1ab9a 100644
+--- a/src/libslic3r/Feature/FuzzySkin/FuzzySkin.hpp
++++ b/src/libslic3r/Feature/FuzzySkin/FuzzySkin.hpp
+@@ -15,14 +15,14 @@ namespace Slic3r::Feature::FuzzySkin {
+ 
+ void fuzzy_polyline(Points& poly, bool closed, coordf_t slice_z, const FuzzySkinConfig& cfg);
+ 
+-void fuzzy_extrusion_line(Arachne::ExtrusionJunctions& ext_lines, coordf_t slice_z, coordf_t layer_height, const FuzzySkinConfig& cfg, bool closed = true);
++void fuzzy_extrusion_line(Arachne::ExtrusionJunctions& ext_lines, coordf_t slice_z, coordf_t layer_height, const FuzzySkinConfig& cfg, bool closed = true, bool legacy = false);
+ 
+ void group_region_by_fuzzify(PerimeterGenerator& g);
+ 
+ bool should_fuzzify(const FuzzySkinConfig& config, int layer_id, size_t loop_idx, bool is_contour);
+ 
+ Polygon apply_fuzzy_skin(const Polygon& polygon, const PerimeterGenerator& perimeter_generator, size_t loop_idx, bool is_contour);
+-void    apply_fuzzy_skin(Arachne::ExtrusionLine* extrusion, const PerimeterGenerator& perimeter_generator, bool is_contour, bool closed = true);
++bool    apply_fuzzy_skin(Arachne::ExtrusionLine* extrusion, const PerimeterGenerator& perimeter_generator, bool is_contour, bool closed = true, bool legacy = false);
+ 
+ } // namespace Slic3r::Feature::FuzzySkin
+ 
+diff --git a/src/libslic3r/PerimeterGenerator.cpp b/src/libslic3r/PerimeterGenerator.cpp
+index fae9019ca..547c6b0bb 100644
+--- a/src/libslic3r/PerimeterGenerator.cpp
++++ b/src/libslic3r/PerimeterGenerator.cpp
+@@ -1,4 +1,7 @@
+ #include "PerimeterGenerator.hpp"
++#include "Exception.hpp"
++#include "I18N.hpp"
++#include "format.hpp"
+ #include "Arachne/utils/ExtrusionLine.hpp"
+ #include "Arachne/utils/ExtrusionJunction.hpp"
+ #include "BridgeDetector.hpp"
+@@ -421,7 +424,30 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
+         ExtrusionRole role = is_external ? erExternalPerimeter : erPerimeter;
+ 
+         const bool  is_contour = !extrusion->is_closed || pg_extrusion.is_contour;
+-        apply_fuzzy_skin(extrusion, perimeter_generator, is_contour, extrusion->is_closed);
++        const auto& object_config = *perimeter_generator.object_config;
++        const bool legacy = object_config.fuzzy_skin_arachne_algorithm.value == FuzzyArachneAlgorithm::Legacy;
++        const bool check_width = object_config.fuzzy_skin_enforce_width_limits.value &&
++                                 (perimeter_generator.has_fuzzy_skin || perimeter_generator.has_fuzzy_hole);
++        const Flow& wall_flow = is_external ? perimeter_generator.ext_perimeter_flow : perimeter_generator.perimeter_flow;
++        const double minimum = check_width ? object_config.fuzzy_skin_min_line_width.get_abs_value(wall_flow.nozzle_diameter()) : 0.;
++        const double maximum = check_width ? object_config.fuzzy_skin_max_line_width.get_abs_value(wall_flow.nozzle_diameter()) : 0.;
++        const auto outside_limits = [minimum, maximum](double width) {
++            return width + EPSILON < minimum || (maximum > 0. && width > maximum + EPSILON);
++        };
++
++        Arachne::ExtrusionJunctions smooth;
++        if (check_width)
++            smooth = extrusion->junctions;
++        const bool textured = apply_fuzzy_skin(extrusion, perimeter_generator, is_contour, extrusion->is_closed, legacy);
++        if (textured && check_width) {
++            // Recover the original Arachne geometry and volume together. Expanding
++            // just a thin noisy bead could overfill its neighbor or a narrow corner.
++            const auto invalid_junction = [&](const Arachne::ExtrusionJunction& j) {
++                return outside_limits(Flow::rounded_rectangle_extrusion_width_from_spacing(unscale<float>(j.w), wall_flow.height()));
++            };
++            if (std::any_of(extrusion->junctions.begin(), extrusion->junctions.end(), invalid_junction))
++                extrusion->junctions = std::move(smooth);
++        }
+ 
+         ExtrusionPaths paths;
+         // detect overhanging/bridging perimeters
+@@ -559,6 +585,13 @@ static ExtrusionEntityCollection traverse_extrusions(const PerimeterGenerator& p
+             extrusion_paths_append(paths, *extrusion, role, is_external ? perimeter_generator.ext_perimeter_flow : perimeter_generator.perimeter_flow);
+         }
+ 
++        if (textured && check_width) {
++            for (const ExtrusionPath& path : paths) {
++                if (outside_limits(path.width))
++                    throw SlicingError(format(_u8L("Fuzzy perimeter at Z %1% mm has line width %2% mm outside the requested range (minimum %3% mm, maximum %4% mm, zero means unlimited). Reduce texture amplitude or revise the width limits."), perimeter_generator.slice_z, path.width, minimum, maximum));
++            }
++        }
++
+         // Append paths to collection.
+         if (!paths.empty()) {
+             if (extrusion->is_closed) {
+diff --git a/src/libslic3r/Preset.cpp b/src/libslic3r/Preset.cpp
+index 7a532ff40..70d0941f0 100644
+--- a/src/libslic3r/Preset.cpp
++++ b/src/libslic3r/Preset.cpp
+@@ -1270,7 +1270,7 @@ static std::vector<std::string> s_Preset_print_options{
+     "support_ironing_flow",
+     "support_ironing_spacing",
+     "max_travel_detour_distance",
+-    "fuzzy_skin", "fuzzy_skin_thickness", "fuzzy_skin_point_distance", "fuzzy_skin_first_layer", "fuzzy_skin_noise_type", "fuzzy_skin_mode", "fuzzy_skin_scale", "fuzzy_skin_octaves", "fuzzy_skin_persistence", "fuzzy_skin_ripples_per_layer", "fuzzy_skin_ripple_offset", "fuzzy_skin_layers_between_ripple_offset",
++    "fuzzy_skin", "fuzzy_skin_thickness", "fuzzy_skin_point_distance", "fuzzy_skin_first_layer", "fuzzy_skin_noise_type", "fuzzy_skin_mode", "fuzzy_skin_arachne_algorithm", "fuzzy_skin_enforce_width_limits", "fuzzy_skin_min_line_width", "fuzzy_skin_max_line_width", "fuzzy_skin_scale", "fuzzy_skin_octaves", "fuzzy_skin_persistence", "fuzzy_skin_ripples_per_layer", "fuzzy_skin_ripple_offset", "fuzzy_skin_layers_between_ripple_offset",
+     "max_volumetric_extrusion_rate_slope", "max_volumetric_extrusion_rate_slope_segment_length","extrusion_rate_smoothing_external_perimeter_only",
+     "inner_wall_speed", "outer_wall_speed", "sparse_infill_speed", "internal_solid_infill_speed",
+     "top_surface_speed", "support_speed", "support_object_xy_distance", "support_object_first_layer_gap", "support_interface_speed",
+diff --git a/src/libslic3r/PrintConfig.cpp b/src/libslic3r/PrintConfig.cpp
+index 0e40d908b..f5d589776 100644
+--- a/src/libslic3r/PrintConfig.cpp
++++ b/src/libslic3r/PrintConfig.cpp
+@@ -307,6 +307,12 @@ static t_config_enum_values s_keys_map_WipeTowerType {
+ CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(WipeTowerType)
+ 
+ 
++static t_config_enum_values s_keys_map_FuzzyArachneAlgorithm {
++    { "modern", int(FuzzyArachneAlgorithm::Modern) },
++    { "legacy", int(FuzzyArachneAlgorithm::Legacy) }
++};
++CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(FuzzyArachneAlgorithm)
++
+ static t_config_enum_values s_keys_map_FuzzySkinMode {
+     { "displacement",   int(FuzzySkinMode::Displacement) },
+     { "extrusion",      int(FuzzySkinMode::Extrusion) },
+@@ -4296,6 +4302,43 @@ void PrintConfigDef::init_fff_params()
+     def->mode = comSimple;
+     def->set_default_value(new ConfigOptionBool(0));
+ 
++    def = this->add("fuzzy_skin_arachne_algorithm", coEnum);
++    def->label = L("Fuzzy skin and Arachne algorithm");
++    def->category = L("Others");
++    def->tooltip = L("Modern uses the current width calculation. Legacy uses the 2.4.1 width calculation with protection for open and unsupported paths.");
++    def->mode = comAdvanced;
++    def->enum_keys_map = &ConfigOptionEnum<FuzzyArachneAlgorithm>::get_enum_values();
++    def->enum_values = {"modern", "legacy"};
++    def->enum_labels = {L("Modern"), L("Legacy")};
++    def->set_default_value(new ConfigOptionEnum<FuzzyArachneAlgorithm>(FuzzyArachneAlgorithm::Modern));
++
++    def = this->add("fuzzy_skin_enforce_width_limits", coBool);
++    def->label = L("Check fuzzy perimeter widths");
++    def->category = L("Others");
++    def->tooltip = L("If texture takes a junction outside the width limits, restore the smooth Arachne perimeter. Stop slicing if the resulting path still exceeds the limits.");
++    def->mode = comAdvanced;
++    def->set_default_value(new ConfigOptionBool(false));
++
++    def = this->add("fuzzy_skin_min_line_width", coFloatOrPercent);
++    def->label = L("Minimum fuzzy line width");
++    def->category = L("Others");
++    def->tooltip = L("Minimum extrusion width in millimeters or as a percentage of nozzle diameter.");
++    def->mode = comAdvanced;
++    def->ratio_over = "nozzle_diameter";
++    def->min = 0.;
++    def->sidetext = L("mm or %");
++    def->set_default_value(new ConfigOptionFloatOrPercent(67.5, true));
++
++    def = this->add("fuzzy_skin_max_line_width", coFloatOrPercent);
++    def->label = L("Maximum fuzzy line width");
++    def->category = L("Others");
++    def->tooltip = L("Maximum extrusion width in millimeters or as a percentage of nozzle diameter. Zero disables the upper limit.");
++    def->mode = comAdvanced;
++    def->ratio_over = "nozzle_diameter";
++    def->min = 0.;
++    def->sidetext = L("mm or %");
++    def->set_default_value(new ConfigOptionFloatOrPercent(0., false));
++
+     def = this->add("fuzzy_skin_mode", coEnum);
+     def->label = L("Fuzzy skin generator mode");
+     def->category = L("Others");
+diff --git a/src/libslic3r/PrintConfig.hpp b/src/libslic3r/PrintConfig.hpp
+index 581e265d3..0121924c2 100644
+--- a/src/libslic3r/PrintConfig.hpp
++++ b/src/libslic3r/PrintConfig.hpp
+@@ -83,6 +83,8 @@ enum class FuzzySkinType {
+     Disabled_fuzzy,
+ };
+ 
++enum class FuzzyArachneAlgorithm { Modern, Legacy };
++
+ enum class FuzzySkinMode {
+     Displacement,
+     Extrusion,
+@@ -798,6 +800,7 @@ extern std::vector<std::string> save_extruder_nozzle_stats_to_string(const std::
+ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(PrinterTechnology)
+ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(GCodeFlavor)
+ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(FuzzySkinType)
++CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(FuzzyArachneAlgorithm)
+ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(FuzzySkinMode)
+ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(TopSurfaceExpansionDirection)
+ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(WipeTowerType)
+@@ -1389,6 +1392,10 @@ PRINT_CONFIG_CLASS_DEFINE(
+     // ((ConfigOptionBool,               adaptive_layer_height))
+     ((ConfigOptionFloat,              support_bottom_interface_spacing))
+     ((ConfigOptionEnum<PerimeterGeneratorType>, wall_generator))
++    ((ConfigOptionEnum<FuzzyArachneAlgorithm>, fuzzy_skin_arachne_algorithm))
++    ((ConfigOptionBool, fuzzy_skin_enforce_width_limits))
++    ((ConfigOptionFloatOrPercent, fuzzy_skin_min_line_width))
++    ((ConfigOptionFloatOrPercent, fuzzy_skin_max_line_width))
+     ((ConfigOptionPercent,            wall_transition_length))
+     ((ConfigOptionPercent,            wall_transition_filter_deviation))
+     ((ConfigOptionFloat,              wall_transition_angle))
+diff --git a/src/libslic3r/PrintObject.cpp b/src/libslic3r/PrintObject.cpp
+index 2d6d200ef..ac6a24aa1 100644
+--- a/src/libslic3r/PrintObject.cpp
++++ b/src/libslic3r/PrintObject.cpp
+@@ -1768,6 +1768,10 @@ bool PrintObject::invalidate_state_by_config_options(
+             || opt_key == "fuzzy_skin_point_distance"
+             || opt_key == "fuzzy_skin_first_layer"
+             || opt_key == "fuzzy_skin_mode"
++            || opt_key == "fuzzy_skin_arachne_algorithm"
++            || opt_key == "fuzzy_skin_enforce_width_limits"
++            || opt_key == "fuzzy_skin_min_line_width"
++            || opt_key == "fuzzy_skin_max_line_width"
+             || opt_key == "fuzzy_skin_noise_type"
+             || opt_key == "fuzzy_skin_scale"
+             || opt_key == "fuzzy_skin_octaves"
+diff --git a/src/slic3r/GUI/ConfigManipulation.cpp b/src/slic3r/GUI/ConfigManipulation.cpp
+index 4867c99f2..55d4ea500 100644
+--- a/src/slic3r/GUI/ConfigManipulation.cpp
++++ b/src/slic3r/GUI/ConfigManipulation.cpp
+@@ -1266,6 +1266,10 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
+     toggle_line("fuzzy_skin_layers_between_ripple_offset", is_ripple && has_fuzzy_skin, -1, ripple_noise_reason);
+ 
+     bool have_arachne = config->opt_enum<PerimeterGeneratorType>("wall_generator") == PerimeterGeneratorType::Arachne;
++    for (auto key : {"fuzzy_skin_arachne_algorithm", "fuzzy_skin_enforce_width_limits"})
++        toggle_line(key, have_arachne && has_fuzzy_skin);
++    for (auto key : {"fuzzy_skin_min_line_width", "fuzzy_skin_max_line_width"})
++        toggle_line(key, have_arachne && has_fuzzy_skin && config->opt_bool("fuzzy_skin_enforce_width_limits"));
+     for (auto el : {"wall_transition_length", "wall_transition_filter_deviation", "wall_transition_angle", "min_feature_size", "min_length_factor",
+         "min_bead_width", "wall_distribution_count", "initial_layer_min_bead_width", "wall_maximum_resolution", "wall_maximum_deviation"})
+         toggle_line(el, have_arachne, -1, _L("Select the Arachne wall generator to use this setting."));
+diff --git a/src/slic3r/GUI/Tab.cpp b/src/slic3r/GUI/Tab.cpp
+index d01f065b5..b6943df62 100644
+--- a/src/slic3r/GUI/Tab.cpp
++++ b/src/slic3r/GUI/Tab.cpp
+@@ -3490,6 +3490,10 @@ void TabPrint::build()
+         optgroup = page->new_optgroup(L("Fuzzy skin"), L"fuzzy_skin");
+         optgroup->append_single_option_line("fuzzy_skin", "others_settings_fuzzy_skin#fuzzy-skin-mode");
+         optgroup->append_single_option_line("fuzzy_skin_mode", "others_settings_fuzzy_skin#fuzzy-skin-generator-mode");
++        optgroup->append_single_option_line("fuzzy_skin_arachne_algorithm");
++        optgroup->append_single_option_line("fuzzy_skin_enforce_width_limits");
++        optgroup->append_single_option_line("fuzzy_skin_min_line_width");
++        optgroup->append_single_option_line("fuzzy_skin_max_line_width");
+         optgroup->append_single_option_line("fuzzy_skin_noise_type", "others_settings_fuzzy_skin#noise-type");
+         optgroup->append_single_option_line("fuzzy_skin_point_distance", "others_settings_fuzzy_skin#point-distance");
+         optgroup->append_single_option_line("fuzzy_skin_thickness", "others_settings_fuzzy_skin#skin-thickness");
+diff --git a/tests/libslic3r/test_arachne_walls.cpp b/tests/libslic3r/test_arachne_walls.cpp
+index d89484082..cb096bebb 100644
+--- a/tests/libslic3r/test_arachne_walls.cpp
++++ b/tests/libslic3r/test_arachne_walls.cpp
+@@ -499,3 +499,21 @@ TEST_CASE("Arachne generates no toolpaths from an unrepairable Voronoi diagram",
+             junctions += line.size();
+     CHECK(junctions == 0);
+ }
++
++TEST_CASE("Legacy fuzzy skin preserves the ends of an open Arachne wall", "[Arachne][FuzzySkin]") {
++    const auto mode = GENERATE(FuzzySkinMode::Displacement, FuzzySkinMode::Extrusion, FuzzySkinMode::Combined);
++    const auto noise = GENERATE(NoiseType::Classic, NoiseType::Ripple);
++    auto config = thick_fuzzy_config(mode, noise, 0.3);
++    config.ripples_per_layer = 4;
++    const coord_t width = scaled<coord_t>(0.55);
++    auto path = square_loop(width);
++    path.pop_back();
++    const Point front = path.front().p;
++    const Point back = path.back().p;
++    Feature::FuzzySkin::fuzzy_extrusion_line(path, 1., 0.2, config, false, true);
++    REQUIRE(path.size() > 4);
++    CHECK(path.front().p == front);
++    CHECK(path.back().p == back);
++    const bool constant_width = std::all_of(path.begin(), path.end(), [width](const auto& j) { return j.w == width; });
++    CHECK(constant_width == (mode == FuzzySkinMode::Displacement));
++}
+-- 
+2.56.1
+
