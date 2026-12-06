@@ -1,0 +1,25 @@
+name: Inspect macOS build failure
+on:
+  push:
+    branches: [diagnose-macos]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Extract build errors
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "/repos/$GITHUB_REPOSITORY/actions/runs/47694361278/logs" > "$RUNNER_TEMP/logs.zip"
+          python - <<'PY'
+          import zipfile,os
+          z=zipfile.ZipFile(os.environ['RUNNER_TEMP']+'/logs.zip')
+          key=next(n for n in z.namelist() if '/7_' in n)
+          lines=z.read(key).decode(errors='replace').splitlines()
+          errors=[l for l in lines if any(s in l.lower() for s in (' error:', 'fatal error', ' failed','traceback','assertionerror','no space','ninja: build stopped','codesign:'))]
+          for l in (errors[-18:]+lines[-12:]):
+              print('::notice::'+l[:900].replace('%','%25'))
+          PY
