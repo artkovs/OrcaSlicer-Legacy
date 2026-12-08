@@ -1,0 +1,33 @@
+name: Publish tested Apple Silicon DMG
+on:
+  workflow_run:
+    workflows: [Build OrcaSlicer for Apple Silicon]
+    types: [completed]
+    branches: [main]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          name: OrcaSlicer-Legacy-2.5.3-arm64
+      - name: Publish verified build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BUILD_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          dmg=OrcaSlicer-Legacy-2.5.3-arm64.dmg
+          test -s "$dmg"
+          sha256sum "$dmg" > SHA256SUMS.txt
+          gh release create "v2.5.3-legacy-arm64-$BUILD_RUN" "$dmg" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$BUILD_SHA" \
+            --title "OrcaSlicer Legacy 2.5.3 · Apple Silicon" \
+            --notes "Patched arm64 build. Open the DMG and drag OrcaSlicer Legacy into Applications. Ad-hoc signed, without Apple notarization. Build and tests: https://github.com/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN"
