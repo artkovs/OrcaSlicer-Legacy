@@ -2,14 +2,9 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")" && pwd)"
 test "$(uname -m)" = arm64
-src="$root/upstream"
-app="$src/build/arm64/OrcaSlicer/OrcaSlicer.app"
-cd "$src"
-test "$(git rev-parse HEAD)" = 40c05129f566f3aef354ef4f9a6b3761fc678365
-git apply "$root/legacy-fuzzy-skin.patch"
-./build_release_macos.sh -sx -a arm64 -j 3
+app="$root/OrcaSlicer.app"
 exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
-lipo -verify_arch arm64 "$app/Contents/MacOS/$exe"
+lipo "$app/Contents/MacOS/$exe" -verify_arch arm64
 while IFS= read -r -d '' f; do
   if file -b "$f" | grep -q 'Mach-O'; then codesign --force --sign - "$f"; fi
 done < <(find "$app" -type f -print0)

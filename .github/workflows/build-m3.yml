@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  compile:
     runs-on: macos-15
     timeout-minutes: 360
     steps:
@@ -22,7 +22,7 @@ jobs:
           brew install cmake ninja gettext automake texinfo libtool pkgconf yasm nasm
           echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix texinfo)/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: deps
         with:
           path: upstream/deps/build/arm64/OrcaSlicer_dep
@@ -31,8 +31,42 @@ jobs:
         if: steps.deps.outputs.cache-hit != 'true'
         working-directory: upstream
         run: ./build_release_macos.sh -dx -a arm64 -j 3
-      - name: Build, sign locally, test and package
-        run: bash build-arm64.sh
+      - uses: actions/cache/save@v4
+        if: steps.deps.outputs.cache-hit != 'true'
+        with:
+          path: upstream/deps/build/arm64/OrcaSlicer_dep
+          key: macos15-arm64-deps-40c05129-v1
+      - name: Build patched application
+        working-directory: upstream
+        run: |
+          test "$(git rev-parse HEAD)" = 40c05129f566f3aef354ef4f9a6b3761fc678365
+          git apply ../legacy-fuzzy-skin.patch
+          ./build_release_macos.sh -sx -a arm64 -j 3
+          tar -czf "$RUNNER_TEMP/arm64-app.tgz" -C build/arm64/OrcaSlicer OrcaSlicer.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compiled-application
+          path: ${{ runner.temp }}/arm64-app.tgz
+          retention-days: 7
+  package:
+    needs: compile
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: compiled-application
+      - name: Test and package arm64 DMG
+        run: |
+          set -o pipefail
+          tar -xzf arm64-app.tgz
+          bash build-arm64.sh 2>&1 | tee "$RUNNER_TEMP/package.log"
+      - name: Report packaging diagnostics
+        if: failure()
+        run: |
+          if test -f "$RUNNER_TEMP/package.log"; then
+            tail -15 "$RUNNER_TEMP/package.log" | cut -c1-1200 | while IFS= read -r msg; do echo "::notice::$msg"; done
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: OrcaSlicer-Legacy-2.5.3-arm64
