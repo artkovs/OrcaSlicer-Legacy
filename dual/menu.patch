@@ -1,0 +1,104 @@
+diff --git a/localization/i18n/ru/OrcaSlicer_ru.po b/localization/i18n/ru/OrcaSlicer_ru.po
+index a9f26e944..04146b705 100644
+--- a/localization/i18n/ru/OrcaSlicer_ru.po
++++ b/localization/i18n/ru/OrcaSlicer_ru.po
+@@ -38387,3 +38387,21 @@ msgid ""
+ msgstr ""
+ "Предотвращение коробления материала\n"
+ "Знаете ли вы, что при печати материалами, склонными к короблению, таких как ABS, повышение температуры подогреваемого стола может снизить эту вероятность?"
++
++msgid "Slice plate with Legacy 2.4.2"
++msgstr "Нарезать стол движком Legacy 2.4.2"
++
++msgid "Export G-code using the original Legacy Arachne and Fuzzy Skin engine"
++msgstr "Экспортировать G-код исходным движком Legacy Arachne и Fuzzy Skin"
++
++msgid "Use stock X2D 2.4.2 machine macros for this export (start, end, tool change, layer change and timelapse)? Choose No to retain the project macros."
++msgstr "Использовать штатные макросы X2D из версии 2.4.2 для этого экспорта (старт, завершение, смена инструмента, смена слоя и таймлапс)? Выберите «Нет», чтобы сохранить макросы проекта."
++
++msgid "Legacy slicing failed."
++msgstr "Ошибка нарезки Legacy."
++
++msgid "Could not export the current project."
++msgstr "Не удалось передать текущий проект."
++
++msgid "G-code exported"
++msgstr "G-код экспортирован"
+diff --git a/src/slic3r/GUI/MainFrame.cpp b/src/slic3r/GUI/MainFrame.cpp
+index 7208bc673..82aac447d 100644
+--- a/src/slic3r/GUI/MainFrame.cpp
++++ b/src/slic3r/GUI/MainFrame.cpp
+@@ -7,6 +7,8 @@
+ #include "libslic3r/Utils.hpp"
+ #include "slic3r/GUI/GUI_Utils.hpp"
+ #include <wx/filehistory.h>
++#include <wx/file.h>
++#include <wx/msgdlg.h>
+ #include "slic3r/GUI/BBLTopbar.hpp"
+ #include "libslic3r/Format/bbs_3mf.hpp"
+ #include <boost/lexical_cast.hpp>
+@@ -3030,6 +3032,64 @@ void MainFrame::init_menubar_as_editor()
+     wxMenu* fileMenu = new wxMenu;
+     {
+ #ifdef __APPLE__
++        append_menu_item(fileMenu, wxID_ANY, _L("Slice plate with Legacy 2.4.2") + dots,
++            _L("Export G-code using the original Legacy Arachne and Fuzzy Skin engine"),
++            [this](wxCommandEvent&) {
++                namespace fs = boost::filesystem;
++                const wxString title = _L("Slice plate with Legacy 2.4.2");
++                wxFileDialog save(this, title, "", "Legacy.gcode", "G-code (*.gcode)|*.gcode",
++                                  wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
++                if (save.ShowModal() != wxID_OK)
++                    return;
++                const fs::path tools = fs::path(resources_dir()) / "DualEngine";
++                const auto config = wxGetApp().preset_bundle->full_config_secure();
++                wxString templates;
++                if (config.opt_string("printer_model") == "Bambu Lab X2D") {
++                    const fs::path folder = tools / ("X2D-" + config.opt_string("printer_variant"));
++                    const auto variant = config.opt_string("printer_variant");
++                    if ((variant == "0.2" || variant == "0.4" || variant == "0.6" || variant == "0.8") && fs::exists(folder / "layer_change_gcode.txt")) {
++                        wxMessageDialog macros(this, _L("Use stock X2D 2.4.2 machine macros for this export (start, end, tool change, layer change and timelapse)? Choose No to retain the project macros."), title, wxYES_NO | wxCANCEL | wxNO_DEFAULT);
++                        const int choice = macros.ShowModal();
++                        if (choice == wxID_CANCEL)
++                            return;
++                        if (choice == wxID_YES)
++                            templates = from_path(folder);
++                    }
++                }
++                boost::system::error_code ec;
++                const auto job = fs::temp_directory_path() / fs::unique_path("orca-legacy-%%%%-%%%%-%%%%");
++                if (!fs::create_directory(job, ec) || !m_plater->export_3mf_copy(job / "project.3mf")) {
++                    fs::remove_all(job, ec);
++                    wxMessageBox(_L("Could not export the current project."), title, wxOK | wxICON_ERROR, this);
++                    return;
++                }
++                const auto contents = tools.parent_path().parent_path();
++                const wxString command[] = {"/bin/bash", from_path(tools / "run-legacy.sh"),
++                    from_path(contents / "Helpers/Legacy.app"),
++                    from_path(job), wxString::Format("%d", m_plater->get_partplate_list().get_curr_plate_index() + 1),
++                    save.GetPath(), templates};
++                // wxExecute's argv overload preserves spaces, Unicode and empty arguments.
++                const wxChar* argv[8] = {};
++                for (size_t i = 0; i < 7; ++i)
++                    argv[i] = command[i].wc_str();
++                long status;
++                {
++                    wxBusyCursor busy;
++                    status = wxExecute(argv, wxEXEC_SYNC);
++                }
++                if (status != 0) {
++                    wxFile file(from_path(job / "engine.log"));
++                    wxString detail;
++                    if (file.IsOpened()) {
++                        file.Seek(std::max<wxFileOffset>(0, file.Length() - 6000));
++                        file.ReadAll(&detail);
++                    }
++                    wxMessageBox(_L("Legacy slicing failed.") + "\n" + detail.Right(2000), title, wxOK | wxICON_ERROR, this);
++                } else {
++                    wxMessageBox(_L("G-code exported") + "\n" + save.GetPath(), title, wxOK | wxICON_INFORMATION, this);
++                }
++                fs::remove_all(job, ec);
++            }, "", nullptr, [this]() { return can_export_model(); }, this);
+         // New Window
+         append_menu_item(fileMenu, wxID_ANY, _L("New Window"), _L("Start a new window"),
+                          [](wxCommandEvent&) { start_new_slicer(); }, "", nullptr,

@@ -1,0 +1,1 @@
+{"from":"system","version":"2.5.3.0","type": "machine", "name": "Test machine", "printer_settings_id": "Test machine", "printer_model": "Test model", "printer_variant": "0.4", "nozzle_diameter": ["0.4"], "layer_change_gcode": "G92 E0"}
