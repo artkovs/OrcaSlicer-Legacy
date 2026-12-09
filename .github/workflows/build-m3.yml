@@ -1,7 +1,7 @@
 name: Build OrcaSlicer for Apple Silicon
 on:
   push:
-    branches: [main]
+    branches: [feature/legacy-fuzzy-skin]
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,6 +41,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = 40c05129f566f3aef354ef4f9a6b3761fc678365
           git apply ../legacy-fuzzy-skin.patch
+          gzip -dc ../legacy-arachne-242.patch.gz | git apply
           ./build_release_macos.sh -sx -a arm64 -j 3
           tar -czf "$RUNNER_TEMP/arm64-app.tgz" -C build/arm64/OrcaSlicer OrcaSlicer.app
       - uses: actions/upload-artifact@v4
@@ -60,7 +61,21 @@ jobs:
         run: |
           set -o pipefail
           tar -xzf arm64-app.tgz
-          bash build-arm64.sh 2>&1 | tee "$RUNNER_TEMP/package.log"
+          (
+            set -e
+            ref_mount="$(mktemp -d)"
+            curl --fail --location --retry 3 \
+              https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.4.2/OrcaSlicer_Mac_universal_V2.4.2.dmg \
+              -o "$RUNNER_TEMP/orca-2.4.2.dmg"
+            hdiutil attach -nobrowse -readonly -mountpoint "$ref_mount" "$RUNNER_TEMP/orca-2.4.2.dmg"
+            trap 'hdiutil detach "$ref_mount"' EXIT
+            ref_app="$(find "$ref_mount" -maxdepth 1 -name '*.app' -print -quit)"
+            ref_exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$ref_app/Contents/Info.plist")"
+            new_exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' OrcaSlicer.app/Contents/Info.plist)"
+            python3 tests/shell_coupon.py
+            python3 tests/test_native_legacy.py "OrcaSlicer.app/Contents/MacOS/$new_exe" "$ref_app/Contents/MacOS/$ref_exe"
+          ) 2>&1 | tee "$RUNNER_TEMP/package.log"
+          bash build-arm64.sh 2>&1 | tee -a "$RUNNER_TEMP/package.log"
       - name: Report packaging diagnostics
         if: failure()
         run: |
@@ -72,3 +87,23 @@ jobs:
           name: OrcaSlicer-Legacy-2.5.3-arm64
           path: OrcaSlicer-Legacy-2.5.3-arm64.dmg
           if-no-files-found: error
+  publish-native-legacy:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OrcaSlicer-Legacy-2.5.3-arm64
+      - name: Publish tested image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dmg=OrcaSlicer-Legacy-2.5.3-arm64.dmg
+          sha256sum "$dmg" > SHA256SUMS.txt
+          gh release create "v2.5.3-native-legacy-arm64-$GITHUB_RUN_ID" "$dmg" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "OrcaSlicer 2.5.3 · Native Legacy Arachne and Fuzzy Skin · Apple Silicon" \
+            --notes "Includes the coupled OrcaSlicer 2.4.2 perimeter and texture path. Ad-hoc signed. Tests: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
