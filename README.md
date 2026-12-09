@@ -18,11 +18,12 @@ additional experimental width-limit option is available in the other modes.
 
 Use the macOS ARM64 build workflow in this repository. It checks out the
 specified upstream commit and installs the tools through Homebrew. To apply
-both patches manually from that checkout:
+the patches manually from that checkout:
 
 ```bash
 git apply /path/to/legacy-fuzzy-skin.patch
 gzip -dc /path/to/legacy-arachne-242.patch.gz | git apply
+git apply /path/to/legacy-voronoi-abi.patch
 ./build_release_macos.sh -dx -a arm64 -j 3
 ./build_release_macos.sh -sx -a arm64 -j 3
 ```

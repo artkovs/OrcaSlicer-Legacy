@@ -19,7 +19,7 @@ jobs:
       - name: Install build tools
         run: |
           test "$(uname -m)" = arm64
-          brew install cmake ninja gettext automake texinfo libtool pkgconf yasm nasm
+          brew install cmake ninja gettext automake texinfo libtool pkgconf yasm nasm ccache
           echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix texinfo)/bin" >> "$GITHUB_PATH"
       - uses: actions/cache/restore@v4
@@ -36,12 +36,22 @@ jobs:
         with:
           path: upstream/deps/build/arm64/OrcaSlicer_dep
           key: macos15-arm64-deps-40c05129-v1
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos15-arm64-native-slicer-${{ github.sha }}
+          restore-keys: macos15-arm64-native-slicer-
       - name: Build patched application
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_MAXSIZE: 2G
         working-directory: upstream
         run: |
           test "$(git rev-parse HEAD)" = 40c05129f566f3aef354ef4f9a6b3761fc678365
           git apply ../legacy-fuzzy-skin.patch
           gzip -dc ../legacy-arachne-242.patch.gz | git apply
+          git apply ../legacy-voronoi-abi.patch
           ./build_release_macos.sh -sx -a arm64 -j 3
           tar -czf "$RUNNER_TEMP/arm64-app.tgz" -C build/arm64/OrcaSlicer OrcaSlicer.app
       - uses: actions/upload-artifact@v4
