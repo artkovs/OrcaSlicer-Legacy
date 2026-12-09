@@ -1,0 +1,34 @@
+name: Diagnose native legacy G-code
+on:
+  push:
+    branches: [diagnose-native-legacy]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48329271511
+          name: compiled-application
+      - name: Compare all modes and collect synthetic G-code
+        run: |
+          tar -xzf arm64-app.tgz
+          ref_mount="$(mktemp -d)"
+          curl --fail --location --retry 3 https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.4.2/OrcaSlicer_Mac_universal_V2.4.2.dmg -o "$RUNNER_TEMP/ref.dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$ref_mount" "$RUNNER_TEMP/ref.dmg"
+          trap 'hdiutil detach "$ref_mount"' EXIT
+          ref_app="$(find "$ref_mount" -maxdepth 1 -name '*.app' -print -quit)"
+          ref_exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$ref_app/Contents/Info.plist")"
+          new_exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' OrcaSlicer.app/Contents/Info.plist)"
+          python3 tests/shell_coupon.py
+          python3 tests/diagnose_native.py "OrcaSlicer.app/Contents/MacOS/$new_exe" "$ref_app/Contents/MacOS/$ref_exe"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-legacy-gcode
+          path: diagnostics/
