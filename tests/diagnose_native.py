@@ -36,8 +36,15 @@ def main():
     for mode in ('off', 'displacement', 'extrusion', 'combined'):
         for name, binary, algorithm in (('2.4.2', reference, None), ('native', current, 'legacy_242')):
             directory = work / f'{mode}-{name}'
-            values, _ = slice_coupon(binary, model, directory, mode, algorithm)
-            print(f'::notice::{mode} {name} {inspect(directory / "plate_1.gcode")} volume={values["model_volume_mm3"]:.2f}', flush=True)
+            try:
+                values, _ = slice_coupon(binary, model, directory, mode, algorithm)
+            except RuntimeError as err:
+                summary = " ".join(str(err).split())[:500]
+                print(f"::notice::{mode} {name} slicing error: {summary}", flush=True)
+                continue
+            path = directory / "plate_1.gcode"
+            print(f'::notice::{mode} {name} {inspect(path)} '
+                  f'volume={values["model_volume_mm3"]:.2f} outer_width={values["min"]:.4f}..{values["max"]:.4f}', flush=True)
 
 
 if __name__ == '__main__':
